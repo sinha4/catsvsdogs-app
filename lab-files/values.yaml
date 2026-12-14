@@ -1,0 +1,25 @@
+grafana:
+  adminPassword: admin123
+  service:
+    type: NodePort
+    nodePort: 32000
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 32001
+alertmanager:
+  service:
+    type: NodePort
+    nodePort: 32002
+  config:
+    route:
+      receiver: webhook
+      group_by: ['alertname']
+      group_wait: 10s
+      group_interval: 30s
+      repeat_interval: 5m
+    receivers:
+    - name: webhook
+      webhook_configs:
+      - url: 'https://webhook.site/716031d0-1257-4fe2-9e6c-01af42592e02'
+        send_resolved: true
