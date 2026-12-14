@@ -11,7 +11,7 @@ jobs:
   build-test-push:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build Docker image
         run: docker build -t $IMAGE:v${{ github.run_number }} -t $IMAGE:latest ./vote
@@ -42,7 +42,7 @@ jobs:
     needs: build-test-push
     runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Apply manifests
         run: kubectl apply -f k8s/
       - name: Deploy new image
