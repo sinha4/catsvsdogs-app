@@ -1,0 +1,54 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [ main ]
+
+env:
+  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/catsvsdogs
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t $IMAGE:v${{ github.run_number }} -t $IMAGE:latest ./vote
+
+      - name: Test - python syntax check
+        run: |
+          docker run --rm $IMAGE:latest python -m py_compile app.py
+
+      - name: Test - container smoke test
+        run: |
+          docker run -d --name t -p 8080:80 $IMAGE:latest
+          sleep 8
+          curl -f http://localhost:8080
+          docker rm -f t
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          docker push $IMAGE:v${{ github.run_number }}
+          docker push $IMAGE:latest
+
+  deploy:
+    needs: build-test-push
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply manifests
+        run: kubectl apply -f k8s/
+      - name: Deploy new image
+        run: kubectl set image deployment/catsvsdogs vote=$IMAGE:v${{ github.run_number }}
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/catsvsdogs --timeout=120s
+          kubectl get pods
+          kubectl get deployment catsvsdogs -o jsonpath='{.spec.template.spec.containers[0].image}'
